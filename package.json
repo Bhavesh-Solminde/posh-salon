@@ -14,7 +14,8 @@
     "db:studio": "prisma studio",
     "e2e:buttons": "node e2e/button-audit.mjs",
     "e2e:flows": "node e2e/flows.mjs",
-    "e2e": "node e2e/flows.mjs && node e2e/button-audit.mjs"
+    "e2e:bill-date": "node e2e/bill-date.mjs",
+    "e2e": "node e2e/flows.mjs && node e2e/bill-date.mjs && node e2e/button-audit.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

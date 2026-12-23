@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 
 // The admin's button vocabulary — compact, sharp, Inter, 150ms state-only
 // transitions. Distinct from the landing's expressive embossed Button so the
@@ -44,7 +44,7 @@ export function AdminButton({
   children: ReactNode;
   variant?: keyof typeof variants;
   size?: keyof typeof sizes;
-} & ButtonHTMLAttributes<HTMLButtonElement>) {
+} & ComponentPropsWithRef<"button">) {
   return (
     <button
       type={type}

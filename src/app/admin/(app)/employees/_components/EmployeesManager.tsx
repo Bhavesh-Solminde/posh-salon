@@ -13,6 +13,7 @@ import { StatusChip } from "@/components/admin/ui/StatusChip";
 import { EmptyState } from "@/components/admin/ui/EmptyState";
 import { DeleteButton } from "@/components/admin/ui/DeleteButton";
 import { useToast } from "@/components/admin/ui/Toast";
+import { useTransitionNudge } from "@/components/admin/ui/useTransitionNudge";
 import type { ActionResult } from "@/lib/actions";
 
 export type EmployeeRow = {
@@ -49,6 +50,7 @@ export function EmployeesManager({
   const [editing, setEditing] = useState<EmployeeRow | null>(null);
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  useTransitionNudge(pending);
   const [pendingAttendance, setPendingAttendance] = useState<Record<string, Attendance>>({});
 
   useEffect(() => {

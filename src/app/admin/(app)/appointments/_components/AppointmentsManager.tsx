@@ -13,6 +13,7 @@ import { StatusChip, type ChipTone } from "@/components/admin/ui/StatusChip";
 import { EmptyState } from "@/components/admin/ui/EmptyState";
 import { DeleteButton } from "@/components/admin/ui/DeleteButton";
 import { useToast } from "@/components/admin/ui/Toast";
+import { useTransitionNudge } from "@/components/admin/ui/useTransitionNudge";
 import type { ActionResult } from "@/lib/actions";
 
 export type ApptRow = {
@@ -52,6 +53,7 @@ export function AppointmentsManager({
   const [editing, setEditing] = useState<ApptRow | null>(null);
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  useTransitionNudge(pending);
 
   function quick(id: string, status: ApptRow["status"], label: string) {
     start(async () => {

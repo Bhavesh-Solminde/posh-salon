@@ -80,10 +80,14 @@ try {
   let serviceSubtotal = 0;
   await step("ring a service + product bill redeeming the wallet", async () => {
     await page.goto(`${BASE}/admin/billing`, { waitUntil: "networkidle" });
-    await selectByText(page.locator("#pos-customer"), new RegExp(PHONE), "customer");
-    await page.selectOption("#pos-service", { index: 1 });
+    // Searchable pickers: focus opens the list, a click picks.
+    await page.fill("#pos-customer", PHONE);
+    await page.locator('[role="option"]', { hasText: PHONE }).first().click();
+    await page.click("#pos-service");
+    await page.locator('[role="option"]').first().click();
     await page.waitForTimeout(200);
-    await page.selectOption("#pos-product", { index: 1 });
+    await page.click("#pos-product");
+    await page.locator('[role="option"]:not(.cursor-not-allowed)').first().click();
     await page.waitForTimeout(400);
 
     // Redeem the maximum the UI will allow.

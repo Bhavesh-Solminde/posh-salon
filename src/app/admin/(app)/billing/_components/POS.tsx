@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Trash2, Check, ShoppingBag, TriangleAlert } from "lucide-react";
 import { createInvoice } from "../actions";
+import { BillDatePicker } from "./BillDatePicker";
 import { AdminButton } from "@/components/admin/AdminButton";
 import { StatusChip } from "@/components/admin/ui/StatusChip";
 import { EmptyState } from "@/components/admin/ui/EmptyState";
@@ -16,6 +17,8 @@ import {
   round2,
   type BillLine,
 } from "@/lib/money";
+import { formatDateTime } from "@/lib/format";
+import { fromBillMoment, isFuture, type BillMoment } from "@/lib/billDate";
 
 type ServiceOpt = { id: string; name: string; price: number };
 type ProductOpt = { id: string; name: string; salePrice: number; stock: number };
@@ -64,8 +67,21 @@ export function POS({
   const [walletRedeem, setWalletRedeem] = useState(0);
   const [payments, setPayments] = useState<PaymentRow[]>([{ method: "CASH", amount: 0 }]);
   const [gstOn, setGstOn] = useState(true);
+  // Null means "whenever Generate Invoice is pressed"; a value is a date the
+  // cashier chose for an earlier visit.
+  const [billMoment, setBillMoment] = useState<BillMoment | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState<{ number: string; invoiceId: string } | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 10_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const billedAt = billMoment ? fromBillMoment(billMoment) : null;
+  const futureDated = billedAt !== null && now !== null && isFuture(billedAt, now);
 
   const customer = customers.find((c) => c.id === customerId) ?? null;
   const walletBalance = customer?.walletBalance ?? 0;
@@ -96,7 +112,7 @@ export function POS({
     (l) => l.type === "PRODUCT" && l.stock !== undefined && l.quantity > l.stock,
   );
   const overPaid = balance < -0.001;
-  const blocked = lines.length === 0 || overStock.length > 0 || overPaid;
+  const blocked = lines.length === 0 || overStock.length > 0 || overPaid || futureDated;
 
   function addService(id: string) {
     const s = services.find((x) => x.id === id);
@@ -141,6 +157,7 @@ export function POS({
         walletRedeem: effWallet,
         payments: payments.filter((p) => Number(p.amount) > 0),
         gstApplied: gstOn,
+        billedAt: billedAt?.toISOString() ?? null,
       });
       if (res.ok) {
         toast(`Invoice ${res.number} created.`);
@@ -157,6 +174,7 @@ export function POS({
     setWalletRedeem(0);
     setPayments([{ method: "CASH", amount: 0 }]);
     setGstOn(true);
+    setBillMoment(null);
     setDone(null);
   }
 
@@ -188,8 +206,9 @@ export function POS({
 
   return (
     <div className="grid items-start gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_360px]">
-      {/* Left: customer + items */}
-      <div className="space-y-4">
+      {/* Left: customer + items. `min-w-0` lets a wide cart scroll inside its own
+          box instead of pushing the payment panel off the screen. */}
+      <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[15rem] flex-1">
             <label htmlFor="pos-customer" className="text-meta uppercase text-ink-muted">
@@ -267,7 +286,7 @@ export function POS({
               message="Add the services performed and any products the client is taking home."
             />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full border-collapse text-ui-sm">
                 <caption className="sr-only">Items on this bill</caption>
                 <thead>
@@ -317,7 +336,7 @@ export function POS({
                             value={l.employeeId ?? ""}
                             onChange={(id) => updateLine(l.key, { employeeId: id || null })}
                             placeholder="Unassigned"
-                            className={`${controlSm} w-40`}
+                            className={`${controlSm} w-32`}
                             aria-label={`Employee for ${l.name}`}
                             options={employees.map((e) => ({ id: e.id, label: e.name }))}
                           />
@@ -331,7 +350,7 @@ export function POS({
                             onChange={(e) =>
                               updateLine(l.key, { unitPrice: Math.max(0, Number(e.target.value)) })
                             }
-                            className={`${numberCell} w-24`}
+                            className={`${numberCell} w-20`}
                             aria-label={`Price for ${l.name}`}
                           />
                         </td>
@@ -395,6 +414,8 @@ export function POS({
             </button>
           </div>
         )}
+
+        <BillDatePicker value={billMoment} now={now} onChange={setBillMoment} />
       </div>
 
       {/* Right: totals + payment. Sticks alongside a long cart so the amount due
@@ -558,6 +579,17 @@ export function POS({
           <p className="text-ui-sm text-danger" role="alert">
             Payment is {formatINR(Math.abs(balance))} more than the amount due. Collect the
             exact amount and hand back the change.
+          </p>
+        )}
+
+        {billedAt && (
+          <div className="border-t border-warm-line pt-3">
+            <Row label="Bill date" value={formatDateTime(billedAt)} />
+          </div>
+        )}
+        {futureDated && (
+          <p className="text-ui-sm text-danger">
+            The bill date is in the future. Choose an earlier time.
           </p>
         )}
 
