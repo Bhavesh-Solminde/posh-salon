@@ -8,6 +8,7 @@ import { PanelHeader } from "@/components/admin/ui/Panel";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
 import { useToast } from "@/components/admin/ui/Toast";
+import { useTransitionNudge } from "@/components/admin/ui/useTransitionNudge";
 import type { ActionResult } from "@/lib/actions";
 
 export function CategoriesManager({
@@ -18,6 +19,7 @@ export function CategoriesManager({
   const { toast } = useToast();
   const [state, action] = useActionState<ActionResult, FormData>(saveCategory, { ok: false });
   const [pending, start] = useTransition();
+  useTransitionNudge(pending);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 

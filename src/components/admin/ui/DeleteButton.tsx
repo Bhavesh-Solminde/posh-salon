@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { AdminButton } from "@/components/admin/AdminButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useToast } from "./Toast";
+import { useTransitionNudge } from "./useTransitionNudge";
 import type { ActionResult } from "@/lib/actions";
 
 /** Generic row delete, guarded by the admin's own confirmation dialog. Pass a
@@ -30,6 +31,7 @@ export function DeleteButton({
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  useTransitionNudge(pending);
 
   return (
     <>
