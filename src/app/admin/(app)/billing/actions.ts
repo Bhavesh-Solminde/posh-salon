@@ -12,6 +12,7 @@ import {
   formatInvoiceNumber,
   round2,
 } from "@/lib/money";
+import { isFuture } from "@/lib/billDate";
 
 const lineSchema = z.object({
   type: z.enum(["SERVICE", "PRODUCT"]),
@@ -31,6 +32,8 @@ const payloadSchema = z.object({
     .array(z.object({ method: z.enum(["CASH", "UPI", "CARD"]), amount: z.coerce.number().min(0) }))
     .default([]),
   gstApplied: z.boolean().default(true),
+  /** When the visit happened. Null/absent = now. */
+  billedAt: z.iso.datetime().nullable().optional(),
 });
 
 export type CreateInvoiceResult =
@@ -44,6 +47,12 @@ export const createInvoice = withErrorLogging("createInvoice", async (input: unk
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid bill." };
   }
   const { customerId, lines, walletRedeem, payments, gstApplied } = parsed.data;
+
+  const now = new Date();
+  const billedAt = parsed.data.billedAt ? new Date(parsed.data.billedAt) : now;
+  if (isFuture(billedAt, now)) {
+    return { ok: false, error: "The bill date is in the future. Choose an earlier time." };
+  }
 
   const settings = await prisma.settings.findUniqueOrThrow({ where: { id: "singleton" } });
   const totals = computeInvoiceTotals(lines, {
@@ -91,7 +100,7 @@ export const createInvoice = withErrorLogging("createInvoice", async (input: unk
       data: { invoiceNextSeq: { increment: 1 } },
     });
     const seq = cur.invoiceNextSeq - 1;
-    const number = formatInvoiceNumber(cur.invoicePrefix, seq, new Date());
+    const number = formatInvoiceNumber(cur.invoicePrefix, seq, billedAt);
 
     const created = await tx.invoice.create({
       data: {
@@ -107,6 +116,9 @@ export const createInvoice = withErrorLogging("createInvoice", async (input: unk
         amountPaid,
         balanceDue,
         status,
+        // Every screen reads the invoice's date from createdAt. The moment it was
+        // actually keyed in survives on its payments and ledger rows' own createdAt.
+        createdAt: billedAt,
         createdById: user.id,
         items: {
           create: lines.map((l) => ({
@@ -158,6 +170,7 @@ export const createInvoice = withErrorLogging("createInvoice", async (input: unk
           amount: walletRedeemed,
           reason: `Redeemed on ${number}`,
           invoiceId: created.id,
+          createdAt: billedAt,
         },
       });
       await tx.membership.update({
@@ -175,10 +188,10 @@ export const createInvoice = withErrorLogging("createInvoice", async (input: unk
     // Income ledger entries (excludes wallet-funded service portion).
     const ledger = [];
     if (serviceIncome > 0) {
-      ledger.push({ type: "INCOME" as const, category: "SERVICE_SALE" as const, amount: serviceIncome, description: `Services — ${number}`, invoiceId: created.id, paymentMethod: ledgerMethod });
+      ledger.push({ type: "INCOME" as const, category: "SERVICE_SALE" as const, amount: serviceIncome, description: `Services — ${number}`, invoiceId: created.id, paymentMethod: ledgerMethod, occurredAt: billedAt });
     }
     if (productIncome > 0) {
-      ledger.push({ type: "INCOME" as const, category: "PRODUCT_SALE" as const, amount: productIncome, description: `Products — ${number}`, invoiceId: created.id, paymentMethod: ledgerMethod });
+      ledger.push({ type: "INCOME" as const, category: "PRODUCT_SALE" as const, amount: productIncome, description: `Products — ${number}`, invoiceId: created.id, paymentMethod: ledgerMethod, occurredAt: billedAt });
     }
     if (ledger.length > 0) await tx.financialTransaction.createMany({ data: ledger });
 
