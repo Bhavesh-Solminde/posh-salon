@@ -188,6 +188,9 @@ export function POS({
         <p className="mt-1 text-ui-sm text-ink-muted">
           Payment recorded and the ledger updated.
         </p>
+        {billedAt && (
+          <p className="mt-1 text-ui-sm text-ink">Bill date: {formatDateTime(billedAt)}</p>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Link href={`/admin/billing/${done.invoiceId}`}>
             <AdminButton variant="secondary">View / Print</AdminButton>

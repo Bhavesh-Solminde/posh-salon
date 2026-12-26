@@ -100,6 +100,52 @@ await step("the income ledger files it under the chosen date", async () => {
   expect(row.includes(dateText(earlier)), row);
 });
 
+// Moving to another month must move the bill with it: staff read the month on
+// the calendar as the date they have chosen.
+const prevMonth = (() => {
+  const [y, m, d] = ist(new Date(), { year: "numeric", month: "2-digit", day: "2-digit" }).split("/").reverse().map(Number);
+  const last = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 2, Math.min(d, last), 6));
+})();
+let backdated = "";
+await step("going back a month dates the bill in that month", async () => {
+  await openBill(page);
+  await change(page).click();
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await setTime(page, 5, 15, "PM");
+  await page.getByRole("button", { name: "Done" }).click();
+  const text = await commit(page);
+  const want = `${dateText(prevMonth)}, 5:15 PM`;
+  expect(text.includes(want), `wanted ${want}, invoice: ${text.slice(0, 160)}`);
+  const no = text.match(/\w+\/\d\d-\d\d\/\d+/)[0];
+  await page.goto(`${BASE}/admin/billing-history/bills?month=${ist(prevMonth, { year: "numeric" })}-${ist(prevMonth, { month: "2-digit" })}`, { waitUntil: "networkidle" });
+  expect((await page.locator("tr", { hasText: no }).count()) === 1, `${no} is not in that month's register`);
+  backdated = no;
+  return want;
+});
+
+await step("a backdated bill can be opened from the dashboard and Billing History", async () => {
+  expect(backdated, "no backdated bill was made");
+  for (const path of ["/admin/dashboard", `/admin/billing-history?q=${encodeURIComponent(backdated)}`]) {
+    await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: backdated }).first().click({ timeout: 5000 });
+    await page.locator(".print-sheet").waitFor({ timeout: 15000 });
+    expect((await page.locator(".print-sheet").innerText()).includes(backdated), `${path} opened another bill`);
+  }
+});
+
+await step("only the month on show can be picked from", async () => {
+  await openBill(page);
+  await change(page).click();
+  for (let i = 0; i < 12; i++) {
+    await page.getByRole("button", { name: "Previous month" }).click();
+    const labels = await page
+      .locator('[aria-label="Bill date and time"] button[aria-pressed][aria-label]')
+      .evaluateAll((els) => els.filter((e) => !e.disabled).map((e) => e.ariaLabel.split(" ").slice(1).join(" ")));
+    expect(new Set(labels).size === 1, `mixes ${[...new Set(labels)].join(", ")}`);
+  }
+});
+
 await step("12 AM and 12 PM are midnight and noon", async () => {
   await openBill(page);
   await change(page).click();

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
 import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { Panel } from "@/components/admin/ui/Panel";
-import { DataTable, type Column } from "@/components/admin/ui/DataTable";
+import { DataTable, tableLinkClass, type Column } from "@/components/admin/ui/DataTable";
 import { StatusChip } from "@/components/admin/ui/StatusChip";
 import { EmptyState } from "@/components/admin/ui/EmptyState";
 import { AdminButton } from "@/components/admin/AdminButton";
@@ -159,7 +159,17 @@ async function LedgerContent({ f, qs }: { f: LedgerFilters; qs: string }) {
     {
       key: "desc",
       header: "Description",
-      cell: (r) => r.description ?? <span className="text-ink-muted">—</span>,
+      cell: (r) => {
+        const invoice = r.invoiceId ? invoiceById.get(r.invoiceId) : undefined;
+        if (invoice && !invoice.deletedAt) {
+          return (
+            <Link href={`/admin/billing/${invoice.id}`} className={tableLinkClass}>
+              {r.description ?? invoice.number}
+            </Link>
+          );
+        }
+        return r.description ?? <span className="text-ink-muted">—</span>;
+      },
     },
     {
       key: "method",
