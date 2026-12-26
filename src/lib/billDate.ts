@@ -62,6 +62,13 @@ export function shiftMonth({ year, month }: CalendarMonth, delta: number): Calen
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
 }
 
+/** The same day in another month, or that month's last day when it is shorter. */
+export function shiftDayByMonths(day: string, delta: number): string {
+  const { year, month } = shiftMonth(monthOf(day), delta);
+  const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${pad(month)}-${pad(Math.min(Number(day.slice(8)), length))}`;
+}
+
 /** The Monday-first weeks that cover a month, including the days that spill over either side. */
 export function monthWeeks({ year, month }: CalendarMonth): string[][] {
   const first = new Date(Date.UTC(year, month - 1, 1));

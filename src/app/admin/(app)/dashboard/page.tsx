@@ -20,7 +20,7 @@ import {
 import { StatusChip, type ChipTone } from "@/components/admin/ui/StatusChip";
 import { EmptyState } from "@/components/admin/ui/EmptyState";
 import { formatINR } from "@/lib/money";
-import { formatSchedule, formatTime } from "@/lib/format";
+import { formatDayMonth, formatSchedule, formatTime } from "@/lib/format";
 
 const LOW_BALANCE = 500;
 
@@ -61,7 +61,9 @@ export default async function DashboardPage() {
       prisma.membership.count({ where: { deletedAt: null, createdAt: { gte: start, lt: end } } }),
       prisma.invoice.findMany({
         where: { deletedAt: null },
-        orderBy: { createdAt: "desc" },
+        // createdAt is the bill's date, which staff can set in the past. cuids sort
+        // by when the row was made, so a bill just keyed in is always at the top.
+        orderBy: { id: "desc" },
         take: 6,
         select: { id: true, number: true, grandTotal: true, createdAt: true, customer: { select: { name: true } } },
       }),
@@ -102,11 +104,15 @@ export default async function DashboardPage() {
     },
     { key: "customer", header: "Customer", cell: (i) => i.customer?.name ?? "Walk-in" },
     {
-      key: "time",
-      header: "Time",
+      key: "date",
+      header: "Bill date",
       align: "right",
       hideOnMobile: true,
-      cell: (i) => <span className="text-ink-muted">{formatTime(i.createdAt)}</span>,
+      cell: (i) => (
+        <span className="whitespace-nowrap text-ink-muted">
+          {formatDayMonth(i.createdAt)}, {formatTime(i.createdAt)}
+        </span>
+      ),
     },
     {
       key: "total",

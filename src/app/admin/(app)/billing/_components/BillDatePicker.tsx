@@ -11,7 +11,7 @@ import {
   monthOf,
   monthWeeks,
   shiftDay,
-  shiftMonth,
+  shiftDayByMonths,
   toBillMoment,
   type BillMoment,
 } from "@/lib/billDate";
@@ -39,7 +39,6 @@ export function BillDatePicker({
   onChange: (value: BillMoment | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState({ year: 2000, month: 1 });
   const changeRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -65,13 +64,11 @@ export function BillDatePicker({
   function set(patch: Partial<BillMoment>) {
     onChange({ ...shown, ...patch });
   }
-  function pickDay(day: string) {
-    set({ day });
-    setMonth(monthOf(day));
-  }
-  function pickNow() {
-    onChange(null);
-    setMonth(monthOf(today));
+  // The arrows move the bill itself, not just the view: staff read the month on
+  // the calendar as the date they have chosen.
+  function moveMonth(delta: number) {
+    const day = shiftDayByMonths(shown.day, delta);
+    set({ day: day > today ? today : day });
   }
 
   const heading = (
@@ -107,10 +104,7 @@ export function BillDatePicker({
               type="button"
               aria-expanded={false}
               aria-label="Change bill date and time"
-              onClick={() => {
-                setMonth(monthOf(shown.day));
-                setOpen(true);
-              }}
+              onClick={() => setOpen(true)}
               className="text-ui-sm text-gold-shadow transition-colors duration-150 hover:text-ink hover:underline"
             >
               Change
@@ -122,6 +116,7 @@ export function BillDatePicker({
     );
   }
 
+  const month = monthOf(shown.day);
   const thisMonth = monthOf(today);
   const atThisMonth = month.year === thisMonth.year && month.month === thisMonth.month;
   const monthLabel = new Date(Date.UTC(month.year, month.month - 1, 15)).toLocaleDateString(
@@ -150,7 +145,7 @@ export function BillDatePicker({
               variant="ghost"
               size="icon"
               aria-label="Previous month"
-              onClick={() => setMonth((m) => shiftMonth(m, -1))}
+              onClick={() => moveMonth(-1)}
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             </AdminButton>
@@ -162,7 +157,7 @@ export function BillDatePicker({
               size="icon"
               aria-label="Next month"
               disabled={atThisMonth}
-              onClick={() => setMonth((m) => shiftMonth(m, 1))}
+              onClick={() => moveMonth(1)}
             >
               <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             </AdminButton>
@@ -179,7 +174,8 @@ export function BillDatePicker({
               .flat()
               .map((day) => {
                 const selected = day === shown.day;
-                const outside = monthOf(day).month !== month.month;
+                // A neighbouring month's days would be easy to pick by mistake.
+                if (monthOf(day).month !== month.month) return <span key={day} aria-hidden />;
                 return (
                   <button
                     key={day}
@@ -188,13 +184,11 @@ export function BillDatePicker({
                     aria-label={formatDate(fromBillMoment({ ...shown, day }))}
                     aria-pressed={selected}
                     aria-current={day === today ? "date" : undefined}
-                    onClick={() => pickDay(day)}
+                    onClick={() => set({ day })}
                     className={`h-8 border text-ui-sm tabular-nums transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40 ${
                       selected
                         ? "border-gold bg-gold font-medium text-ink"
-                        : `${day === today ? "border-gold-shadow font-medium" : "border-transparent"} ${
-                            outside ? "text-ink-muted" : "text-ink"
-                          } hover:bg-warm-panel`
+                        : `${day === today ? "border-gold-shadow font-medium" : "border-transparent"} text-ink hover:bg-warm-panel`
                     }`}
                   >
                     {Number(day.slice(8))}
@@ -257,10 +251,10 @@ export function BillDatePicker({
           <div>
             <p className="text-meta uppercase text-ink-muted">Quick picks</p>
             <div className="mt-1.5 flex gap-2">
-              <AdminButton variant="secondary" onClick={pickNow}>
+              <AdminButton variant="secondary" onClick={() => onChange(null)}>
                 Now
               </AdminButton>
-              <AdminButton variant="secondary" onClick={() => pickDay(shiftDay(today, -1))}>
+              <AdminButton variant="secondary" onClick={() => set({ day: shiftDay(today, -1) })}>
                 Yesterday
               </AdminButton>
             </div>
